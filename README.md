@@ -15,7 +15,7 @@ from the project directory:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirement.txt
+python -m pip install -r requirements.txt
 ollama pull mxbai-embed-large
 ollama pull qwen2.5:7b
 python main.py

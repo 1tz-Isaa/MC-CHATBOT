@@ -7,3 +7,4 @@ chroma_langchain_db/
 .private/
 database/Outlook News.csv
 database/Sports Calendar.csv
+AI chatbot/data/catalog.db
