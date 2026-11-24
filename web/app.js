@@ -100,8 +100,16 @@ function link(url, text) {
   return a;
 }
 
-function scrollToBottom() {
-  chat.scrollTop = chat.scrollHeight;
+// Follow a streaming answer only while the reader is already at the bottom,
+// so scrolling up to reread something is not interrupted.
+let followAnswer = true;
+chat.addEventListener("scroll", () => {
+  followAnswer = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
+});
+
+function scrollToBottom(force = false) {
+  if (force) followAnswer = true;
+  if (followAnswer) chat.scrollTop = chat.scrollHeight;
 }
 
 // ---------- Turning answer text into safe page elements ----------
@@ -200,8 +208,10 @@ function button(className, text, label) {
 function addFeedback(bubble, question, answerText, sources) {
   const bar = bubble.appendChild(el("div", "feedback"));
   bar.append(el("span", "feedback-label", "Was this helpful?"));
-  const up = bar.appendChild(button("fb", "\u{1F44D}", "Helpful"));
-  const down = bar.appendChild(button("fb", "\u{1F44E}", "Not helpful"));
+  const up = bar.appendChild(button("fb", "", "Helpful"));
+  up.innerHTML = THUMB_ICON;
+  const down = bar.appendChild(button("fb", "", "Not helpful"));
+  down.innerHTML = THUMB_ICON.replace("<svg ", '<svg style="transform: scaleY(-1)" ');
   const report = bar.appendChild(button("fb fb-report", "Report wrong info"));
 
   const form = bubble.appendChild(el("form", "feedback-form"));
@@ -265,6 +275,10 @@ const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="cu
 const SEND_ICON = ICON + '<path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 const STOP_ICON = ICON.replace('fill="none"', 'fill="currentColor"') + '<rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>';
 
+const THUMB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M7 10v11H4V10h3zm0 0 4-7a2 2 0 0 1 2.9 2.2L13 9h5.6a2 2 0 0 1 2 2.4l-1.5 7.6A2.5 2.5 0 0 1 16.6 21H7"/></svg>';
+
 function setBusy(busy) {
   sendButton.innerHTML = busy ? STOP_ICON : SEND_ICON;
   sendButton.setAttribute("aria-label", busy ? "Stop the answer" : "Send");
@@ -274,6 +288,7 @@ setBusy(false);
 
 async function ask(question) {
   welcome.hidden = true;
+  newChatButton.hidden = false;
   messages.append(el("div", "message user", question));
 
   const row = messages.appendChild(el("div", "bot-row"));
@@ -284,7 +299,7 @@ async function ask(question) {
   const answer = bubble.appendChild(el("div", "answer"));
   const sourceBox = bubble.appendChild(el("div", "sources"));
   sourceBox.hidden = true;
-  scrollToBottom();
+  scrollToBottom(true);
 
   let text = "";
   let sources = [];
@@ -342,7 +357,7 @@ async function ask(question) {
     const stopped = error.name === "AbortError";
     notices.append(el("p", stopped ? "notice" : "error",
       stopped ? "Answer stopped." : error instanceof SignInNeeded
-        ? "Please sign in, then ask again." : "Could not reach the chatbot. Is web.py still running?"));
+        ? "Please sign in, then ask again." : "Could not reach MChatbot. Check that web.py is running, then ask again."));
   } finally {
     working.hidden = true;
     controller = null;
@@ -378,6 +393,20 @@ input.addEventListener("keydown", (event) => {
 input.addEventListener("input", () => {
   input.style.height = "auto";
   input.style.height = `${input.scrollHeight}px`;
+});
+
+// ---------- New chat ----------
+
+const newChatButton = document.getElementById("new-chat");
+newChatButton.addEventListener("click", () => {
+  if (controller) controller.abort();
+  messages.replaceChildren();
+  welcome.hidden = false;
+  newChatButton.hidden = true;
+  chat.scrollTop = 0;
+  input.value = "";
+  input.style.height = "auto";
+  input.focus();
 });
 
 for (const chip of document.querySelectorAll(".chip")) {

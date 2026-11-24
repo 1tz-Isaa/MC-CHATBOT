@@ -22,6 +22,14 @@
           </div>
         </div>
 
+        <div class="topbar-actions">
+        <!-- Clears the conversation. Shown once there is one. -->
+        <button type="button" class="new-chat" id="new-chat" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span>New chat</span>
+        </button>
+
         <!-- The same information as /status and /sync in the terminal. -->
         <details class="status" id="status">
           <summary>
@@ -34,6 +42,7 @@
             <p class="status-note" id="sync-note" role="status"></p>
           </div>
         </details>
+        </div>
 
         <!-- Shown only in the pop-up chat box (?embed=1). -->
         <button type="button" class="close-chat" id="close-chat" aria-label="Close chat">&times;</button>
@@ -46,14 +55,45 @@
             <div class="avatar" aria-hidden="true">MC</div>
             <div class="message bot">Hi! 👋 I'm MChatbot. Ask me about classes, clubs, staff, rooms, or sports games.</div>
           </div>
-          <p class="eyebrow">Welcome to MChatbot</p>
           <h2>What would you like to know?</h2>
-          <p>Ask about admissions, courses, clubs, staff, rooms, or the athletics schedule.</p>
-          <div class="suggestions">
-            <button type="button" class="chip">When is the next girls varsity soccer game?</button>
-            <button type="button" class="chip">Show boys JV basketball games next week.</button>
-            <button type="button" class="chip">What laptop do students need?</button>
-            <button type="button" class="chip">What clubs can I join?</button>
+          <p class="lede">Answers come from Malden Catholic's own records, with a link to each one used.
+            Type a question below, or start with one of these.</p>
+          <!-- What the bot can look up, one row per kind of school record. -->
+          <div class="topics">
+            <section class="topic">
+              <h3>Athletics</h3>
+              <div class="topic-questions">
+                <button type="button" class="chip">When is the next girls varsity soccer game?</button>
+                <button type="button" class="chip">Show boys JV basketball games next week.</button>
+              </div>
+            </section>
+            <section class="topic">
+              <h3>Classes</h3>
+              <div class="topic-questions">
+                <button type="button" class="chip">What laptop do students need?</button>
+                <button type="button" class="chip">Which English courses can a 9th grader take?</button>
+              </div>
+            </section>
+            <section class="topic">
+              <h3>Clubs</h3>
+              <div class="topic-questions">
+                <button type="button" class="chip">What clubs can I join?</button>
+                <button type="button" class="chip">When does the Robotics club meet?</button>
+              </div>
+            </section>
+            <section class="topic">
+              <h3>Offices and staff</h3>
+              <div class="topic-questions">
+                <button type="button" class="chip">Who do I contact about a tuition bill?</button>
+                <button type="button" class="chip">Where is the Learning Commons?</button>
+              </div>
+            </section>
+            <section class="topic">
+              <h3>Admissions</h3>
+              <div class="topic-questions">
+                <button type="button" class="chip">How do I apply for Grade 9?</button>
+              </div>
+            </section>
           </div>
         </section>
         <div class="messages" id="messages" aria-live="polite"></div>
@@ -66,7 +106,7 @@
                     placeholder="Ask about Malden Catholic…" autofocus></textarea>
           <button type="submit" id="send" aria-label="Send"></button>
         </form>
-        <p class="disclaimer">AI can make mistakes sometimes, just like humans!</p>
+        <p class="disclaimer">MChatbot can get things wrong. Check important dates and deadlines with the school.</p>
       </footer>
     </div>
 

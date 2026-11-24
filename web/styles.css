@@ -19,6 +19,8 @@
   --blue-dark: #091e37;
   --blue-soft: #2c517a;
   --gold: #c99700;
+  --gold-light: #dbb455;
+  --mist: #c8d1dc;
   --page: var(--blue);
   --surface: #fff;
   --text: #172d45;
@@ -69,11 +71,19 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
 .brand-logo img { display: block; width: 265px; max-width: 100%; height: auto; }
 .brand-copy { padding-left: 28px; border-left: 1px solid rgb(255 255 255 / 22%); }
 .brand h1 {
-  margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.14em;
+  margin: 0; font: 700 1.3rem/1.2 "Playfair Display", Georgia, serif; letter-spacing: -0.01em;
 }
 .brand p { margin: 4px 0 0; font-size: 0.78rem; line-height: 1.4; color: #c8d1dc; }
 
+.topbar-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+.new-chat {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 42px; padding: 9px 14px; border-radius: 5px;
+  border: 1px solid rgb(255 255 255 / 25%); background: transparent; color: #fff;
+  cursor: pointer; font-size: 0.85rem; line-height: 1.2;
+}
+.new-chat svg { width: 16px; height: 16px; color: var(--gold-light); }
+.new-chat:hover { background: rgb(255 255 255 / 8%); }
 .status { position: relative; flex: none; font-size: 0.85rem; }
 .status summary {
   display: flex; align-items: center; gap: 10px;
@@ -103,31 +113,36 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
 .status-panel li small { grid-column: 2; color: var(--muted); line-height: 1.5; }
 .status-note { margin: 10px 0 0; color: var(--muted); font-size: 0.8rem; min-height: 1em; }
 
-/* The welcome screen echoes the website's navy hero and serif headlines. */
+/* The welcome screen is a short directory of what MChatbot can look up:
+   one row per kind of school record, with questions to start from. */
 .chat { flex: 1; min-height: 0; overflow-y: auto; padding: 32px 24px; scrollbar-color: #6d7b8b var(--blue); }
 .welcome, .messages { width: 100%; max-width: 860px; margin: 0 auto; }
-.welcome { text-align: center; padding: clamp(24px, 6vh, 80px) 0 32px; }
-.welcome .eyebrow {
-  margin: 0 0 20px; color: #dbb455; font-size: 0.8rem;
-  font-weight: 700; letter-spacing: 0.19em; text-transform: uppercase;
-}
+.welcome { padding: clamp(16px, 5vh, 64px) 0 24px; }
 .welcome h2 {
-  max-width: 680px; margin: 0 auto 22px;
-  color: #fff; font: 700 clamp(2.25rem, 4.4vw, 3.65rem)/1.15 "Playfair Display", Georgia, serif;
-  letter-spacing: -0.025em; text-wrap: balance;
+  margin: 0 0 14px;
+  color: #fff; font: 700 clamp(2.1rem, 4vw, 3.1rem)/1.1 "Playfair Display", Georgia, serif;
+  letter-spacing: -0.02em; text-wrap: balance;
 }
-.welcome > p:not(.eyebrow) { max-width: 590px; margin: 0 auto 34px; color: #cbd5df; font-size: 1rem; }
-.suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 760px; margin: 0 auto; }
+.welcome .lede { max-width: 34em; margin: 0 0 36px; color: var(--mist); font-size: 1rem; }
+.topics { border-top: 1px solid rgb(255 255 255 / 16%); }
+.topic {
+  display: grid; grid-template-columns: 13rem 1fr; gap: 4px 24px; align-items: baseline;
+  padding: 14px 0; border-bottom: 1px solid rgb(255 255 255 / 16%);
+}
+.topic h3 {
+  margin: 0; color: var(--gold-light);
+  font: 700 1.15rem/1.3 "Playfair Display", Georgia, serif;
+}
+.topic-questions { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .chip {
-  display: flex; align-items: center; justify-content: space-between; gap: 20px;
-  min-height: 64px; padding: 17px 20px; text-align: left;
-  border: 1px solid rgb(255 255 255 / 25%); border-radius: 5px;
-  background: rgb(255 255 255 / 4%); color: #fff;
-  cursor: pointer; font-size: 0.94rem; line-height: 1.5;
-  transition: border-color 150ms, background 150ms, transform 150ms;
+  padding: 2px 0; border: 0; background: none; color: #fff; text-align: left;
+  cursor: pointer; font-size: 0.98rem; line-height: 1.5;
+  text-decoration: underline; text-decoration-color: rgb(255 255 255 / 28%);
+  text-decoration-thickness: 1px; text-underline-offset: 5px;
+  transition: text-decoration-color 150ms, color 150ms;
 }
-.chip::after { content: "\2192"; flex: none; color: #dbb455; font: 22px/1 Georgia, serif; }
-.chip:hover { border-color: var(--gold); background: rgb(255 255 255 / 8%); transform: translateY(-2px); }
+.chip:hover { color: var(--gold-light); text-decoration-color: var(--gold); }
+.chip:disabled { opacity: 0.5; cursor: default; }
 
 /* Messages look like a familiar chat app: bubbles, an avatar, sources tucked away. */
 .messages { display: flex; flex-direction: column; gap: 18px; }
@@ -137,19 +152,20 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
   background: var(--user-bubble); color: var(--user-text);
   border-radius: 20px 20px 6px 20px; white-space: pre-wrap;
 }
-.bot-row { display: flex; align-items: flex-end; gap: 10px; align-self: flex-start; max-width: 88%; }
-.bot-row .message.bot { max-width: none; min-width: 0; }
+.bot-row { display: flex; align-items: flex-start; gap: 12px; align-self: flex-start; max-width: 88%; }
+.bot-row .message.bot { min-width: 0; }
 .avatar {
   display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%;
   background: var(--blue-dark); color: var(--gold); border: 2px solid var(--gold);
   font: 700 0.7rem/1 "Josefin Sans", sans-serif; letter-spacing: 0.04em;
 }
 .message.bot {
-  padding: 12px 16px; background: var(--surface); color: var(--text);
-  border-radius: 20px 20px 20px 6px; box-shadow: 0 2px 10px rgb(0 0 0 / 8%);
+  max-width: 44em; padding: 14px 20px; background: var(--surface); color: var(--text);
+  border-radius: 6px 20px 20px 20px; font-size: 1.06rem; line-height: 1.6;
 }
 .message.bot p { margin: 0 0 10px; }
 .message.bot ul { margin: 0 0 10px; padding-left: 20px; }
+.message.bot li + li { margin-top: 4px; }
 .message.bot > .answer > :last-child { margin-bottom: 0; }
 .message a { color: var(--link); text-underline-offset: 3px; }
 .message a:hover { color: var(--blue-dark); }
@@ -203,8 +219,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
 .ghost {
   min-height: 44px; padding: 12px 23px; border-radius: 4px; width: 100%;
   border: 1px solid var(--blue); background: transparent; color: var(--blue);
-  cursor: pointer; font-size: 0.78rem; font-weight: 700; line-height: 1.3;
-  letter-spacing: 0.08em; text-transform: uppercase;
+  cursor: pointer; font-size: 0.9rem; font-weight: 700; line-height: 1.3;
 }
 .ghost:hover { background: #f0f3f6; }
 .ghost:disabled { opacity: 0.6; cursor: wait; }
@@ -218,7 +233,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0;
   }
-  .welcome { padding-top: 5vh; }
+  .welcome { padding-top: 4vh; }
+  .topic { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
   .topbar { padding: 16px; gap: 12px; }
@@ -226,12 +242,13 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
   .status summary { gap: 7px; padding: 9px 10px; font-size: 0.75rem; }
   .status-panel { width: min(350px, calc(100vw - 32px)); padding: 16px; }
   .chat { padding: 26px 16px; }
-  .welcome { padding: 20px 0; }
-  .welcome .eyebrow { margin-bottom: 16px; font-size: 0.7rem; }
-  .welcome h2 { margin-bottom: 18px; font-size: 2.25rem; }
-  .welcome > p:not(.eyebrow) { margin-bottom: 26px; font-size: 0.94rem; }
-  .suggestions { grid-template-columns: 1fr; gap: 10px; }
-  .chip { min-height: 56px; padding: 14px 16px; font-size: 0.9rem; }
+  .welcome { padding: 8px 0; }
+  .welcome h2 { font-size: 2.1rem; }
+  .welcome .lede { margin-bottom: 26px; font-size: 0.94rem; }
+  .topic { padding: 14px 0; }
+  .chip { padding: 6px 0; }
+  .new-chat span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .new-chat { padding: 9px 11px; }
   .message { max-width: 88%; }
   .bot-row { max-width: 96%; }
   .messages { gap: 14px; }
@@ -253,6 +270,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
   cursor: pointer; font-size: 0.8rem; line-height: 1.2;
 }
 .fb:hover { background: #eef1f5; color: var(--text); }
+.fb svg { display: block; width: 17px; height: 17px; }
 .fb:disabled { opacity: 0.6; cursor: wait; }
 .fb-report { text-decoration: underline; text-underline-offset: 3px; }
 .fb-report:hover { color: var(--bad); }
@@ -287,7 +305,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
 .login-card button {
   width: 100%; min-height: 44px; border: 1px solid var(--gold); border-radius: 4px;
   background: var(--gold); color: var(--blue-dark); cursor: pointer;
-  font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 0.95rem; font-weight: 700;
 }
 .login-card button:disabled { opacity: 0.6; cursor: wait; }
 .login-card .login-error { margin: 12px 0 0; color: var(--bad); }
@@ -304,11 +322,14 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
   font: 700 0.72rem/1 "Josefin Sans", sans-serif; letter-spacing: 0.04em;
 }
 .embed .brand-logo, .embed .status { display: none; }
+.embed .topbar-actions { margin-left: auto; gap: 4px; }
+.embed .new-chat { min-height: 34px; padding: 6px 8px; border: 0; }
+.embed .new-chat span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .embed .brand-copy {
   position: static; width: auto; height: auto; overflow: visible; clip-path: none;
   white-space: normal; padding-left: 0; border-left: 0;
 }
-.embed .brand h1 { font-size: 0.95rem; letter-spacing: 0.04em; text-transform: none; }
+.embed .brand h1 { font-size: 1.05rem; }
 .embed .brand p { margin-top: 1px; font-size: 0.72rem; }
 .embed .close-chat {
   display: grid; place-items: center; flex: none; width: 34px; height: 34px;
@@ -318,21 +339,22 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
 .embed .close-chat:hover { background: rgb(255 255 255 / 12%); }
 .embed .chat { padding: 16px 12px 8px; }
 .embed .welcome { padding: 0; text-align: left; }
-.embed .welcome > :not(.greeting):not(.suggestions) { display: none; }
+.embed .welcome > :not(.greeting):not(.topics) { display: none; }
 .embed .greeting { display: flex; margin-bottom: 12px; }
-.embed .suggestions { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 44px; }
+.embed .topics { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 40px; border: 0; }
+.embed .topic, .embed .topic-questions { display: contents; }
+.embed .topic h3, .embed .topic .chip + .chip { display: none; }
 .embed .chip {
-  min-height: 0; padding: 7px 12px; gap: 0; border-radius: 16px;
-  font-size: 0.82rem; line-height: 1.3;
+  padding: 7px 12px; border: 1px solid rgb(255 255 255 / 25%); border-radius: 16px;
+  font-size: 0.82rem; line-height: 1.3; text-decoration: none;
 }
-.embed .chip::after { content: none; }
-.embed .chip:hover { transform: none; }
+.embed .chip:hover { border-color: var(--gold); }
 .embed .messages { gap: 12px; }
 .embed .message { max-width: 85%; }
 .embed .bot-row { max-width: 94%; gap: 8px; }
 .embed .avatar { width: 28px; height: 28px; font-size: 0.6rem; }
 .embed .message.user { padding: 8px 14px; }
-.embed .message.bot { padding: 10px 14px; box-shadow: 0 1px 3px rgb(0 0 0 / 10%); }
+.embed .message.bot { padding: 10px 14px; font-size: 1rem; }
 .embed .composer-area { padding: 8px 10px 8px; }
 .embed .composer { padding: 4px 4px 4px 6px; box-shadow: 0 1px 4px rgb(0 0 0 / 10%); }
 .embed .composer textarea { padding: 8px; font-size: 16px; max-height: 96px; }
