@@ -185,5 +185,48 @@ class ImportSafetyTests(unittest.TestCase):
             self.assertIsNone(Vector._store)
 
 
+
+class ConcurrentAccessTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        root = Path(self.temporary.name)
+        (root / "database").mkdir()
+        with (root / "database" / "Rooms.csv").open("w", encoding="utf-8") as stream:
+            stream.write("Room,Floor\n101,1\n")
+        self.store = FakeStore()
+        patcher = patch.multiple(Vector, PROJECT_DIR=root, DATABASE_DIR=root / "database",
+                                 CHROMA_DIR=root / "index", _store=self.store, _last_error="")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        Vector.sync_vector_store()
+
+    def hold_index_lock_in_another_thread(self):
+        import threading
+
+        locked, release = threading.Event(), threading.Event()
+
+        def hold():
+            with Vector._index_lock():
+                locked.set()
+                release.wait(5)
+
+        thread = threading.Thread(target=hold)
+        thread.start()
+        locked.wait(5)
+        self.addCleanup(thread.join)
+        self.addCleanup(release.set)
+
+    def test_question_is_answered_while_index_is_updating(self):
+        self.hold_index_lock_in_another_thread()
+        results = Vector.get_retriever().invoke("room 101")
+        self.assertEqual(len(results), 1)
+
+    def test_empty_index_during_update_says_try_again(self):
+        self.store.documents.clear()
+        self.hold_index_lock_in_another_thread()
+        with self.assertRaises(Vector.IndexNotReady):
+            Vector.get_retriever()
+
 if __name__ == "__main__":
     unittest.main()

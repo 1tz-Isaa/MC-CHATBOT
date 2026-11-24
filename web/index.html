@@ -3,16 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ask MC</title>
+    <meta name="theme-color" content="#0b233f" />
+    <title>MChatbot | Malden Catholic</title>
+    <link rel="preload" href="/static/assets/josefin-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/static/assets/playfair-display-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
     <div class="app">
       <header class="topbar">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">MC</span>
-          <div>
-            <h1>Ask MC</h1>
+          <a class="brand-logo" href="https://www.maldencatholic.org/" target="_blank" rel="noopener noreferrer">
+            <img src="/static/assets/malden-catholic.svg" alt="Malden Catholic" width="295" height="47" />
+          </a>
+          <div class="brand-copy">
+            <h1>MChatbot</h1>
             <p>Malden Catholic school assistant</p>
           </div>
         </div>
@@ -29,10 +34,19 @@
             <p class="status-note" id="sync-note" role="status"></p>
           </div>
         </details>
+
+        <!-- Shown only in the pop-up chat box (?embed=1). -->
+        <button type="button" class="close-chat" id="close-chat" aria-label="Close chat">&times;</button>
       </header>
 
       <main class="chat" id="chat">
         <section class="welcome" id="welcome">
+          <!-- In the pop-up chat box, a greeting bubble replaces the big headline. -->
+          <div class="greeting bot-row">
+            <div class="avatar" aria-hidden="true">MC</div>
+            <div class="message bot">Hi! 👋 I'm MChatbot. Ask me about classes, clubs, staff, rooms, or sports games.</div>
+          </div>
+          <p class="eyebrow">Welcome to MChatbot</p>
           <h2>What would you like to know?</h2>
           <p>Ask about admissions, courses, clubs, staff, rooms, or the athletics schedule.</p>
           <div class="suggestions">
@@ -49,13 +63,23 @@
         <form class="composer" id="composer">
           <label class="sr-only" for="question">Your question</label>
           <textarea id="question" rows="1" maxlength="1000"
-                    placeholder="Ask a question about Malden Catholic…" autofocus></textarea>
-          <button type="submit" id="send">Send</button>
+                    placeholder="Ask about Malden Catholic…" autofocus></textarea>
+          <button type="submit" id="send" aria-label="Send"></button>
         </form>
-        <p class="disclaimer">
-          Answers come from saved school records. Check the linked source for anything time-sensitive.
-        </p>
+        <p class="disclaimer">AI can make mistakes sometimes, just like humans!</p>
       </footer>
+    </div>
+
+    <!-- Shown only when the server has a password set (CHATBOT_PASSWORD). -->
+    <div class="login" id="login" hidden>
+      <form class="login-card" id="login-form">
+        <h2>Sign in to MChatbot</h2>
+        <p>Enter the password you were given.</p>
+        <label class="sr-only" for="password">Password</label>
+        <input type="password" id="password" autocomplete="current-password" placeholder="Password" required />
+        <button type="submit">Sign in</button>
+        <p class="login-error" id="login-error" role="alert"></p>
+      </form>
     </div>
 
     <script src="/static/app.js"></script>

@@ -29,7 +29,16 @@ CHUNK_OVERLAP = 120
 
 _store = None
 _thread_lock = threading.RLock()
+_open_lock = threading.Lock()
 _last_error = ""
+
+
+class IndexBusy(TimeoutError):
+    """Another thread or process is updating the index right now."""
+
+
+class IndexNotReady(RuntimeError):
+    """The index has no records yet; the message is safe to show to users."""
 
 
 def csv_files() -> list[Path]:
@@ -139,22 +148,26 @@ def load_csv_documents() -> tuple[list[Document], list[str]]:
 
 
 @contextmanager
-def _index_lock():
-    """Serialize this process and other local index writers."""
-    if not _thread_lock.acquire(timeout=5):
-        raise TimeoutError("The index is busy. Try again shortly.")
+def _index_lock(wait: float = 5):
+    """Serialize this process and other local index writers.
+
+    With wait=0 it gives up at once (raising IndexBusy) instead of waiting.
+    """
+    acquired = _thread_lock.acquire(timeout=wait) if wait else _thread_lock.acquire(blocking=False)
+    if not acquired:
+        raise IndexBusy("The index is busy. Try again shortly.")
     handle = None
     try:
         CHROMA_DIR.mkdir(parents=True, exist_ok=True)
         handle = os.open(CHROMA_DIR / ".sync.lock", os.O_CREAT | os.O_RDWR, 0o600)
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + wait
         while True:
             try:
                 try_lock(handle)
                 break
             except BlockingIOError:
                 if time.monotonic() >= deadline:
-                    raise TimeoutError("Another process is updating the index. Try again shortly.")
+                    raise IndexBusy("Another process is updating the index. Try again shortly.")
                 time.sleep(0.1)
         yield
     finally:
@@ -165,6 +178,12 @@ def _index_lock():
 
 
 def _store_unlocked():
+    global _store
+    with _open_lock:
+        return _open_store()
+
+
+def _open_store():
     global _store
     if _store is None:
         from langchain_chroma import Chroma
@@ -217,8 +236,11 @@ def _write_manifest(data: dict) -> None:
             temporary.unlink()
 
 
-def sync_vector_store(force: bool = False) -> bool:
+def sync_vector_store(force: bool = False, wait: bool = True) -> bool:
     """Index changed passages before removing stale ones; retain old data on failure.
+
+    With wait=False, return at once if another update is already running, so a
+    question can be answered from the saved index instead of waiting for it.
 
     Updates may add some new passages before a later batch fails. In that case
     old passages remain and the next attempt resumes; this is not a database
@@ -227,7 +249,7 @@ def sync_vector_store(force: bool = False) -> bool:
     global _last_error
     try:
         fingerprint = _fingerprint()
-        with _index_lock():
+        with _index_lock(5 if wait else 0):
             store = _store_unlocked()
             manifest = _read_manifest()
             if (not force and manifest.get("fingerprint") == fingerprint
@@ -270,6 +292,12 @@ def sync_vector_store(force: bool = False) -> bool:
             })
             _last_error = ""
             return True
+    except IndexBusy:
+        if not wait:
+            return True  # someone else is already updating; use what is saved
+        _last_error = "The index is busy. Try again shortly."
+        print(f"Warning: index refresh skipped; {_last_error}")
+        return False
     except Exception as error:
         _last_error = str(error)
         print(f"Warning: index refresh failed; retaining available saved records ({error})")
@@ -278,17 +306,27 @@ def sync_vector_store(force: bool = False) -> bool:
 
 class _CachedRetriever:
     def invoke(self, question: str) -> list[Document]:
-        with _index_lock():
-            return _store_unlocked().similarity_search(question, k=5)
+        # Reading does not take the index lock: Chroma handles a read during an
+        # update, and updates add new passages before removing old ones. So
+        # several people can ask at once, even while the index is refreshing.
+        return _store_unlocked().similarity_search(question, k=5)
 
 
 def get_retriever():
     """Ensure local snapshots are indexed, then retrieve from the available index."""
-    sync_vector_store()
-    with _index_lock():
-        if not _store_unlocked()._collection.count():
-            raise RuntimeError(_last_error or "The knowledge index is empty. Check the CSV files and Ollama.")
+    sync_vector_store(wait=False)
+    if not _store_unlocked()._collection.count():
+        if _thread_lock_busy():
+            raise IndexNotReady("The school records are still being prepared. Try again in a minute.")
+        raise RuntimeError(_last_error or "The knowledge index is empty. Check the CSV files and Ollama.")
     return _CachedRetriever()
+
+
+def _thread_lock_busy() -> bool:
+    if _thread_lock.acquire(blocking=False):
+        _thread_lock.release()
+        return False
+    return True
 
 
 def refresh_knowledge_base() -> bool:

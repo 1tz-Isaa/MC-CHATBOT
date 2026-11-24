@@ -55,8 +55,54 @@ same as `/sync`.
 - `web/`: the page itself (`index.html`, `styles.css`, `app.js`), with no
   build step or JavaScript libraries.
 
-The server only accepts connections from the same computer. Options:
+By default the server only accepts connections from the same computer. Options:
 `--port 8080` to use another port, `--no-sync` to skip background refreshes.
+
+Under each answer, people can click 👍, 👎 or **Report wrong info** and add a
+note. These are saved to `.private/feedback.jsonl` together with the question,
+the answer and the records used. To read them, newest first:
+
+```bash
+python show_feedback.py
+```
+
+Add `--all` to include thumbs-up.
+
+### Letting other computers use it
+
+1. Choose a password and put it in `.env` as `CHATBOT_PASSWORD=...` (see
+   `.env.example`). The server will not open to other computers without one.
+2. Start it for the network, giving every name or address people will type
+   to reach this computer:
+
+   ```bash
+   python web.py --host 0.0.0.0 --allow-host mc-chatbot.local --allow-host 10.0.0.25
+   ```
+
+   Requests addressed to any other name are refused. This stops other
+   websites from reaching the server through a trick called DNS rebinding.
+   The names can also go in `.env` as `CHATBOT_ALLOWED_HOSTS`, separated by commas.
+3. People open `http://mc-chatbot.local:8000` and sign in once with the
+   password. Sign-ins last 7 days, or until the server restarts.
+
+### Chat bubble for another website
+
+`web/widget.js` adds a round **MChatbot** chat button to the bottom-right corner of any
+web page. Clicking it opens the chatbot in a small panel. A website adds it
+with one line:
+
+```html
+<script src="https://YOUR-CHATBOT-ADDRESS/static/widget.js" defer></script>
+```
+
+To try it, run `python web.py` and open
+<http://127.0.0.1:8000/static/widget-demo.html>.
+
+On a website with a different address than the chatbot, browsers usually
+block the sign-in cookie inside the panel. So the bubble works best either
+with no password on a chatbot meant to be public, or with the chatbot on a
+subdomain of the same website (for example `ask.example.org` on
+`www.example.org`).
 
 ## Terminal commands
 

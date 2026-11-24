@@ -7,6 +7,12 @@
 //   {"type": "sources", "sources": [...]}       the records the answer used
 //   {"type": "error",   "text": "..."}
 //   {"type": "done"}
+//
+// Opened as /?embed=1 (by widget.js on another website) the page becomes a
+// compact chat box with a close button.
+
+const EMBEDDED = new URLSearchParams(location.search).has("embed");
+if (EMBEDDED) document.documentElement.classList.add("embed");
 
 const chat = document.getElementById("chat");
 const welcome = document.getElementById("welcome");
@@ -16,6 +22,66 @@ const input = document.getElementById("question");
 const sendButton = document.getElementById("send");
 
 let controller = null; // set while an answer is streaming, so Stop can cancel it
+
+// ---------- Sign-in (only when the server has a password set) ----------
+
+const loginScreen = document.getElementById("login");
+const loginForm = document.getElementById("login-form");
+const passwordInput = document.getElementById("password");
+const loginError = document.getElementById("login-error");
+
+class SignInNeeded extends Error {}
+
+function showLogin() {
+  loginScreen.hidden = false;
+  passwordInput.focus();
+}
+
+// fetch() for our own /api/ routes: shows the sign-in screen when needed.
+async function api(path, options = {}) {
+  const response = await fetch(path, options);
+  if (response.status === 401) {
+    showLogin();
+    throw new SignInNeeded();
+  }
+  return response;
+}
+
+loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  loginError.textContent = "";
+  const button = loginForm.querySelector("button");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: passwordInput.value }),
+    });
+    if (!response.ok) {
+      loginError.textContent = (await response.json()).detail || "Could not sign in.";
+      return;
+    }
+    passwordInput.value = "";
+    loginScreen.hidden = true;
+    loadStatus();
+    input.focus();
+  } catch {
+    loginError.textContent = "Could not reach the chatbot. Is web.py still running?";
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function checkSession() {
+  try {
+    const data = await (await fetch("/api/session")).json();
+    if (data.login_required && !data.signed_in) showLogin();
+    else loadStatus();
+  } catch {
+    loadStatus(); // shows the "could not load" state
+  }
+}
 
 // ---------- Small helpers ----------
 
@@ -105,8 +171,10 @@ function renderAnswer(container, text, sources) {
 function renderSources(container, sources) {
   container.replaceChildren();
   if (!sources.length) return;
-  container.append(el("h3", "", "Records consulted"));
-  const list = container.appendChild(el("ol"));
+  // Folded away by default so answers stay short; one click shows them.
+  const box = container.appendChild(el("details"));
+  box.append(el("summary", "", `Sources (${sources.length})`));
+  const list = box.appendChild(el("ol"));
   for (const source of sources) {
     const item = list.appendChild(el("li"));
     item.append(el("span", "cite", String(source.number)));
@@ -120,18 +188,97 @@ function renderSources(container, sources) {
   }
 }
 
+// ---------- Feedback: thumbs up/down and "report wrong info" ----------
+
+function button(className, text, label) {
+  const node = el("button", className, text);
+  node.type = "button";
+  if (label) node.setAttribute("aria-label", label);
+  return node;
+}
+
+function addFeedback(bubble, question, answerText, sources) {
+  const bar = bubble.appendChild(el("div", "feedback"));
+  bar.append(el("span", "feedback-label", "Was this helpful?"));
+  const up = bar.appendChild(button("fb", "\u{1F44D}", "Helpful"));
+  const down = bar.appendChild(button("fb", "\u{1F44E}", "Not helpful"));
+  const report = bar.appendChild(button("fb fb-report", "Report wrong info"));
+
+  const form = bubble.appendChild(el("form", "feedback-form"));
+  form.hidden = true;
+  const note = form.appendChild(el("textarea"));
+  note.rows = 2;
+  note.maxLength = 2000;
+  note.setAttribute("aria-label", "Details (optional)");
+  const actions = form.appendChild(el("div", "feedback-actions"));
+  const send = actions.appendChild(el("button", "fb fb-send", "Send"));
+  send.type = "submit";
+  const cancel = actions.appendChild(button("fb", "Cancel"));
+  const result = bubble.appendChild(el("p", "feedback-result"));
+  result.setAttribute("role", "status");
+
+  let rating = null;
+  function open(kind, placeholder) {
+    rating = kind;
+    note.placeholder = placeholder;
+    form.hidden = false;
+    note.focus({ preventScroll: true });
+    form.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  async function submit(kind, text) {
+    for (const node of [...bar.querySelectorAll("button"), send, cancel]) node.disabled = true;
+    try {
+      const response = await api("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rating: kind, question, answer: answerText, note: text,
+          sources: sources.map(({ number, source, row }) => ({ number, source, row })),
+        }),
+      });
+      if (!response.ok) throw new Error();
+      bar.remove();
+      form.remove();
+      result.textContent = (await response.json()).message;
+    } catch (error) {
+      result.textContent = error instanceof SignInNeeded
+        ? "Please sign in, then send it again." : "Could not send the feedback. Please try again.";
+      for (const node of [...bar.querySelectorAll("button"), send, cancel]) node.disabled = false;
+    }
+  }
+
+  up.addEventListener("click", () => submit("up", ""));
+  down.addEventListener("click", () => open("down", "What would have been more helpful? (optional)"));
+  report.addEventListener("click", () => open("report", "What information is wrong? (optional)"));
+  cancel.addEventListener("click", () => { form.hidden = true; });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submit(rating, note.value.trim());
+  });
+}
+
 // ---------- Asking a question ----------
 
+const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" ' +
+  'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">';
+const SEND_ICON = ICON + '<path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+const STOP_ICON = ICON.replace('fill="none"', 'fill="currentColor"') + '<rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>';
+
 function setBusy(busy) {
-  sendButton.textContent = busy ? "Stop" : "Send";
+  sendButton.innerHTML = busy ? STOP_ICON : SEND_ICON;
+  sendButton.setAttribute("aria-label", busy ? "Stop the answer" : "Send");
   sendButton.classList.toggle("stop", busy);
 }
+setBusy(false);
 
 async function ask(question) {
   welcome.hidden = true;
   messages.append(el("div", "message user", question));
 
-  const bubble = messages.appendChild(el("div", "message bot"));
+  const row = messages.appendChild(el("div", "bot-row"));
+  row.appendChild(el("div", "avatar", "MC")).setAttribute("aria-hidden", "true");
+  const bubble = row.appendChild(el("div", "message bot"));
   const working = bubble.appendChild(el("div", "working", "Thinking"));
   const notices = bubble.appendChild(el("div"));
   const answer = bubble.appendChild(el("div", "answer"));
@@ -141,6 +288,7 @@ async function ask(question) {
 
   let text = "";
   let sources = [];
+  let failed = false;
 
   function handle(event) {
     if (event.type === "status") {
@@ -157,6 +305,7 @@ async function ask(question) {
       renderSources(sourceBox, sources);
       sourceBox.hidden = false;
     } else if (event.type === "error") {
+      failed = true;
       working.hidden = true;
       notices.append(el("p", "error", event.text));
     }
@@ -166,7 +315,7 @@ async function ask(question) {
   controller = new AbortController();
   setBusy(true);
   try {
-    const response = await fetch("/api/chat", {
+    const response = await api("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question }),
@@ -189,13 +338,16 @@ async function ask(question) {
       }
     }
   } catch (error) {
+    failed = true;
     const stopped = error.name === "AbortError";
     notices.append(el("p", stopped ? "notice" : "error",
-      stopped ? "Answer stopped." : "Could not reach the chatbot. Is web.py still running?"));
+      stopped ? "Answer stopped." : error instanceof SignInNeeded
+        ? "Please sign in, then ask again." : "Could not reach the chatbot. Is web.py still running?"));
   } finally {
     working.hidden = true;
     controller = null;
     setBusy(false);
+    if (text.trim() && !failed) addFeedback(bubble, question, text, sources);
     scrollToBottom();
     input.focus();
   }
@@ -254,7 +406,7 @@ function formatTime(value) {
 
 async function loadStatus() {
   try {
-    const response = await fetch("/api/status");
+    const response = await api("/api/status");
     if (!response.ok) throw new Error();
     const data = await response.json();
     const levels = [];
@@ -269,7 +421,8 @@ async function loadStatus() {
     }
     const overall = levels.includes("bad") ? "bad" : levels.includes("warn") ? "warn" : "ok";
     statusDot.className = `dot ${overall}`;
-  } catch {
+  } catch (error) {
+    if (error instanceof SignInNeeded) return;
     statusDot.className = "dot bad";
     statusList.replaceChildren(el("li", "", "Could not load the data status."));
   }
@@ -278,7 +431,7 @@ async function loadStatus() {
 syncButton.addEventListener("click", async () => {
   syncButton.disabled = true;
   try {
-    const response = await fetch("/api/sync", { method: "POST" });
+    const response = await api("/api/sync", { method: "POST" });
     syncNote.textContent = (await response.json()).message;
     setTimeout(loadStatus, 5000); // give the background refresh a moment
   } catch {
@@ -292,5 +445,13 @@ syncButton.addEventListener("click", async () => {
 document.getElementById("status").addEventListener("toggle", (event) => {
   if (event.target.open) loadStatus();
 });
-loadStatus();
-setInterval(loadStatus, 60000);
+checkSession();
+setInterval(() => { if (loginScreen.hidden) loadStatus(); }, 60000);
+
+// In the pop-up chat box, the close button asks the website around it to
+// hide the box. Only widget.js on the parent page listens for this.
+if (EMBEDDED) {
+  document.getElementById("close-chat").addEventListener("click", () => {
+    window.parent.postMessage({ type: "mc-chat-close" }, "*");
+  });
+}
