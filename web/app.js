@@ -15,7 +15,7 @@ const EMBEDDED = new URLSearchParams(location.search).has("embed");
 if (EMBEDDED) document.documentElement.classList.add("embed");
 
 const chat = document.getElementById("chat");
-const welcome = document.getElementById("welcome");
+const suggestions = document.querySelector(".suggestions");
 const messages = document.getElementById("messages");
 const form = document.getElementById("composer");
 const input = document.getElementById("question");
@@ -287,7 +287,7 @@ function setBusy(busy) {
 setBusy(false);
 
 async function ask(question) {
-  welcome.hidden = true;
+  suggestions.hidden = true; // the greeting stays as the first message
   newChatButton.hidden = false;
   messages.append(el("div", "message user", question));
 
@@ -401,7 +401,7 @@ const newChatButton = document.getElementById("new-chat");
 newChatButton.addEventListener("click", () => {
   if (controller) controller.abort();
   messages.replaceChildren();
-  welcome.hidden = false;
+  suggestions.hidden = false;
   newChatButton.hidden = true;
   chat.scrollTop = 0;
   input.value = "";
